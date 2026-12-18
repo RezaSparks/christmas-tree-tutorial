@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071521">
+  <meta name="description" content="Add a little joy to our shared Virtual Christmas Tree.">
+  <title>Our Christmas Tree — A Little Holiday Magic</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="sky-glow" aria-hidden="true"></div>
+  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="Our Christmas Tree home">
+      <span class="brand-mark">✦</span>
+      <span>OUR <b>CHRISTMAS</b> TREE</span>
+    </a>
+    <div class="header-note"><span class="status-dot"></span> A little place for holiday wishes</div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p class="eyebrow">THE SEASON OF GIVING</p>
+      <h1>One tree. <em>A thousand wishes.</em></h1>
+      <p class="intro-copy">Every ornament holds a wish. Add yours and make this little corner of the world brighter.</p>
+    </section>
+
+    <section class="experience" aria-label="Christmas tree and contribution form">
+      <div class="tree-column">
+        <div class="tree-heading">
+          <span>OUR SHARED TREE</span>
+          <span class="tree-count"><strong id="ornamentCount">0</strong> wishes</span>
+        </div>
+
+        <div class="tree-stage">
+          <div class="tree-halo"></div>
+          <div class="tree" id="tree">
+            <div class="star" aria-label="Golden star">★</div>
+            <div class="tree-layer layer-one"></div>
+            <div class="tree-layer layer-two"></div>
+            <div class="tree-layer layer-three"></div>
+            <div class="tree-trunk"></div>
+            <div class="tree-skirt"></div>
+            <div class="ornament-layer" id="ornamentLayer" aria-label="Community ornaments"></div>
+          </div>
+          <div class="tree-shadow"></div>
+          <p class="tree-hint">Tap an ornament to read its wish</p>
+        </div>
+
+        <div class="tree-legend">
+          <span><i class="legend-dot gold"></i> Shared joy</span>
+          <span><i class="legend-dot red"></i> Kind wishes</span>
+          <span><i class="legend-dot blue"></i> Bright hopes</span>
+        </div>
+      </div>
+
+      <aside class="wish-panel">
+        <div class="panel-top">
+          <p class="eyebrow">ADD A LITTLE MAGIC</p>
+          <h2>Hang your wish</h2>
+          <p class="panel-copy">Choose an ornament, write a wish, and add it to our tree.</p>
+        </div>
+
+        <form id="wishForm" novalidate>
+          <label for="visitorName">Your name</label>
+          <input id="visitorName" name="name" type="text" maxlength="40" placeholder="What should we call you?" autocomplete="name" required>
+
+          <div class="label-row">
+            <label for="visitorWish">Your Christmas wish</label>
+            <span id="wishCounter">0 / 500</span>
+          </div>
+          <textarea id="visitorWish" name="wish" maxlength="500" rows="4" placeholder="A wish for someone, something, or the world..." required></textarea>
+
+          <div class="field-label">Choose your ornament</div>
+          <div class="ornament-options" id="ornamentOptions">
+            <button class="ornament-choice selected" type="button" data-ornament="Bauble" aria-pressed="true">
+              <span class="choice-icon bauble-icon red-bauble">●</span><span>Bauble</span>
+            </button>
+            <button class="ornament-choice" type="button" data-ornament="Snowflake" aria-pressed="false">
+              <span class="choice-icon snowflake-icon">❄</span><span>Snowflake</span>
+            </button>
+            <button class="ornament-choice" type="button" data-ornament="Bell" aria-pressed="false">
+              <span class="choice-icon bell-icon">♟</span><span>Bell</span>
+            </button>
+            <button class="ornament-choice" type="button" data-ornament="Candy Cane" aria-pressed="false">
+              <span class="choice-icon candy-icon">♡</span><span>Candy cane</span>
+            </button>
+          </div>
+
+          <div class="field-label color-label">Pick a color</div>
+          <div class="color-options" id="colorOptions" aria-label="Ornament color">
+            <button type="button" class="color-choice selected" data-color="#e45d65" style="--swatch:#e45d65" aria-label="Berry red" aria-pressed="true"></button>
+            <button type="button" class="color-choice" data-color="#e8bd62" style="--swatch:#e8bd62" aria-label="Golden" aria-pressed="false"></button>
+            <button type="button" class="color-choice" data-color="#6caec0" style="--swatch:#6caec0" aria-label="Icy blue" aria-pressed="false"></button>
+            <button type="button" class="color-choice" data-color="#a88acb" style="--swatch:#a88acb" aria-label="Lavender" aria-pressed="false"></button>
+            <button type="button" class="color-choice" data-color="#e9e4d8" style="--swatch:#e9e4d8" aria-label="Snow white" aria-pressed="false"></button>
+            <button type="button" class="color-choice" data-color="#7dbb91" style="--swatch:#7dbb91" aria-label="Evergreen" aria-pressed="false"></button>
+          </div>
+
+          <button class="submit-button" id="submitButton" type="submit">
+            <span>Add to the tree</span><span class="button-sparkle">✧</span>
+          </button>
+          <p class="form-message" id="formMessage" role="status" aria-live="polite"></p>
+          <p class="privacy-note"><span>✦</span> Your wish becomes part of our shared tree.</p>
+        </form>
+      </aside>
+    </section>
+
+    <section class="wishes-section">
+      <div class="wishes-heading">
+        <div>
+          <p class="eyebrow">FROM OUR COMMUNITY</p>
+          <h2>Wishes from around the tree</h2>
+        </div>
+        <span class="live-label"><i></i> Shared wishes</span>
+      </div>
+      <div class="wishes-grid" id="wishesGrid">
+        <div class="empty-state" id="emptyState">
+          <span>✧</span>
+          <p>The tree is waiting for its first wish.</p>
+          <small>Be the first to add a little magic.</small>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-star">✦</div>
+    <p>May your days be merry, bright, and full of wonder.</p>
+    <span>MADE WITH A LITTLE HOLIDAY MAGIC</span>
+  </footer>
+
+  <div class="wish-modal" id="wishModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal-close" type="button" aria-label="Close wish" data-close-modal>×</button>
+      <div class="modal-ornament" id="modalOrnament">✦</div>
+      <p class="eyebrow">A WISH ON OUR TREE</p>
+      <h2 id="modalTitle">A little wish</h2>
+      <p class="modal-wish" id="modalWish"></p>
+      <p class="modal-date" id="modalDate"></p>
+    </div>
+  </div>
+</body>
+</html>
