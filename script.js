@@ -31,6 +31,8 @@
   let selectedColor = "#e45d65";
   let contributions = [];
   let supabaseClient = null;
+  let realtimeChannel = null;
+  let colorColumnMissing = false;
 
   function setMessage(text, type) {
     message.textContent = text;
@@ -54,7 +56,9 @@
     }
 
     try {
-      supabaseClient = window.supabase.createClient(url, key);
+      supabaseClient = window.supabase.createClient(url, key, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
       return true;
     } catch (error) {
       console.error("Supabase initialization error:", error);
@@ -188,14 +192,44 @@
     renderCards(contributions);
   }
 
-  async function loadContributions(showError = true) {
-    if (!supabaseClient) return;
-    const { data, error } = await supabaseClient
+  async function fetchContributionsWithFallback() {
+    // First try the full query including the color column.
+    let result = await supabaseClient
       .from(TABLE)
       .select("id, name, wish, ornament, color, created_at")
       .order("created_at", { ascending: false })
       .limit(200);
 
+    if (result.error && (result.error.code === "42703" || /column.*color/i.test(result.error.message || ""))) {
+      // The color column has not been added yet. Fall back to a safe query so
+      // existing contributions still display. New submissions will be blocked
+      // until the color column exists (see README).
+      colorColumnMissing = true;
+      result = await supabaseClient
+        .from(TABLE)
+        .select("id, name, wish, ornament, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200);
+    } else if (!result.error) {
+      colorColumnMissing = false;
+    }
+
+    return result;
+  }
+
+  async function loadContributions(showError = true) {
+    if (!supabaseClient) return;
+
+    let result;
+    try {
+      result = await fetchContributionsWithFallback();
+    } catch (networkError) {
+      console.error("Network error while loading contributions:", networkError);
+      if (showError) setMessage("Network error while loading wishes. Check your connection and refresh.", "error");
+      return;
+    }
+
+    const { data, error } = result;
     if (error) {
       console.error("Could not load contributions:", error);
       if (showError) setMessage("We couldn't load the wishes. Please refresh and try again.", "error");
@@ -207,6 +241,36 @@
       color: item.color || "#e45d65"
     }));
     render();
+  }
+
+  function subscribeToRealtime() {
+    if (!supabaseClient || typeof supabaseClient.channel !== "function") return;
+    try {
+      realtimeChannel = supabaseClient
+        .channel("christmas_contributions_rt")
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: TABLE },
+          (payload) => {
+            const item = payload.new;
+            if (!item || !item.id) return;
+            if (contributions.some((c) => c.id === item.id)) return;
+            contributions = [{
+              ...item,
+              color: item.color || "#e45d65"
+            }, ...contributions].slice(0, 200);
+            render();
+          }
+        )
+        .subscribe((status) => {
+          // Silently ignore errors; polling below is the safety net.
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            console.warn("Realtime channel status:", status);
+          }
+        });
+    } catch (error) {
+      console.warn("Realtime subscription unavailable:", error);
+    }
   }
 
   async function submitWish(event) {
@@ -237,20 +301,34 @@
     submitButton.querySelector("span").textContent = "Adding your wish...";
     setMessage("", "");
 
-    const { error } = await supabaseClient.from(TABLE).insert([{
-      name,
-      wish,
-      ornament: selectedOrnament,
-      color: selectedColor
-    }]);
+    let insertResult;
+    try {
+      insertResult = await supabaseClient.from(TABLE).insert([{
+        name,
+        wish,
+        ornament: selectedOrnament,
+        color: selectedColor
+      }]);
+    } catch (networkError) {
+      console.error("Network error while submitting:", networkError);
+      submitButton.disabled = false;
+      submitButton.querySelector("span").textContent = "Add to the tree";
+      setMessage("Network error. Check your connection and try again.", "error");
+      return;
+    }
 
     submitButton.disabled = false;
     submitButton.querySelector("span").textContent = "Add to the tree";
 
+    const { error } = insertResult;
     if (error) {
       console.error("Could not save contribution:", error);
-      if (error.code === "42501" || /permission|policy|row-level/i.test(error.message || "")) {
+      if (error.code === "42703" || /column.*color/i.test(error.message || "")) {
+        setMessage("The database is missing the color column. Run the SQL update from the README in Supabase, then try again.", "error");
+      } else if (error.code === "42501" || /permission|policy|row-level/i.test(error.message || "")) {
         setMessage("Supabase blocked the submission. Please check your INSERT RLS policy and anon permissions.", "error");
+      } else if (error.code === "23514" || /check constraint/i.test(error.message || "")) {
+        setMessage("That ornament or color isn't allowed by the database. Please pick another.", "error");
       } else {
         setMessage("Your wish couldn't be saved. Please try again in a moment.", "error");
       }
@@ -266,6 +344,7 @@
       button.setAttribute("aria-pressed", String(active));
     });
     setMessage("Your wish is on the tree. Merry Christmas! ✨", "success");
+    // Reload immediately so the new wish shows even if realtime is disabled.
     await loadContributions(false);
     window.setTimeout(() => setMessage("", ""), 6500);
   }
@@ -305,7 +384,12 @@
   createSnow();
   if (initializeSupabase()) {
     loadContributions();
-    // Refresh periodically so visitors see wishes added by other people.
+    subscribeToRealtime();
+    // Safety-net polling: new wishes appear even if Realtime is not enabled
+    // on the table. 30 seconds keeps the page fresh without hammering the DB.
     window.setInterval(() => loadContributions(false), 30000);
+    if (colorColumnMissing) {
+      setMessage("Heads up: the color column is missing. Run the SQL update from the README so ornament colors are saved.", "error");
+    }
   }
 })();
